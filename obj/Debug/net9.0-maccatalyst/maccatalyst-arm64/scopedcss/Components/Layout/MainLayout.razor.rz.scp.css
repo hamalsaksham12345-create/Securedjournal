@@ -1,0 +1,204 @@
+/* Modern Desktop Application Layout */
+.app-layout[b-t9g7q5unr6] {
+    display: flex;
+    height: 100vh;
+    background: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Sidebar Styles */
+.sidebar[b-t9g7q5unr6] {
+    width: 280px;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-right: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    transition: width 0.3s ease, transform 0.3s ease;
+    position: relative;
+    z-index: 100;
+}
+
+.sidebar-header[b-t9g7q5unr6] {
+    padding: 1.5rem;
+    border-bottom: 1px solid #334155;
+}
+
+.app-logo[b-t9g7q5unr6] {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: white;
+    font-weight: 600;
+    font-size: 1.25rem;
+}
+
+.app-name[b-t9g7q5unr6] {
+    color: #f1f5f9;
+}
+
+/* Main Content Area */
+.main-content[b-t9g7q5unr6] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Top Header */
+.top-header[b-t9g7q5unr6] {
+    height: 64px;
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    position: relative;
+    z-index: 50;
+}
+
+.header-left[b-t9g7q5unr6] {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.sidebar-toggle[b-t9g7q5unr6] {
+    background: none;
+    border: none;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    color: #64748b;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sidebar-toggle:hover[b-t9g7q5unr6] {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.breadcrumb[b-t9g7q5unr6] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.breadcrumb-item[b-t9g7q5unr6] {
+    color: #64748b;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.header-right[b-t9g7q5unr6] {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.user-menu[b-t9g7q5unr6] {
+    display: flex;
+    align-items: center;
+}
+
+.user-avatar[b-t9g7q5unr6] {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.user-avatar:hover[b-t9g7q5unr6] {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+/* Page Content */
+.page-content[b-t9g7q5unr6] {
+    flex: 1;
+    padding: 2rem;
+    overflow-y: auto;
+    background: #f8fafc;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .sidebar[b-t9g7q5unr6] {
+        position: fixed;
+        left: 0;
+        top: 0;
+        height: 100vh;
+        transform: translateX(-100%);
+        z-index: 1000;
+    }
+    
+    .sidebar.open[b-t9g7q5unr6] {
+        transform: translateX(0);
+    }
+    
+    .main-content[b-t9g7q5unr6] {
+        margin-left: 0;
+    }
+    
+    .page-content[b-t9g7q5unr6] {
+        padding: 1rem;
+    }
+    
+    .top-header[b-t9g7q5unr6] {
+        padding: 0 1rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .app-name[b-t9g7q5unr6] {
+        display: none;
+    }
+    
+    .breadcrumb[b-t9g7q5unr6] {
+        display: none;
+    }
+    
+    .page-content[b-t9g7q5unr6] {
+        padding: 0.75rem;
+    }
+}
+
+/* Dark mode support */
+@media (prefers-color-scheme: dark) {
+    .app-layout[b-t9g7q5unr6] {
+        background: #0f172a;
+    }
+    
+    .top-header[b-t9g7q5unr6] {
+        background: #1e293b;
+        border-bottom-color: #334155;
+    }
+    
+    .page-content[b-t9g7q5unr6] {
+        background: #0f172a;
+    }
+    
+    .sidebar-toggle:hover[b-t9g7q5unr6] {
+        background: #334155;
+        color: #f1f5f9;
+    }
+    
+    .breadcrumb-item[b-t9g7q5unr6] {
+        color: #94a3b8;
+    }
+}
+
+/* Smooth transitions */
+*[b-t9g7q5unr6] {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}

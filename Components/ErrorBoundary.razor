@@ -1,0 +1,360 @@
+@inject NavigationManager NavigationManager
+
+@if (error is null)
+{
+    @ChildContent
+}
+else
+{
+    <div class="error-boundary-container">
+        <div class="error-card">
+            <div class="error-icon">⚠️</div>
+            <h2 class="error-title">Oops! Something went wrong</h2>
+            <p class="error-message">We encountered an unexpected error. Please try refreshing the page.</p>
+            
+            @if (showDetails)
+            {
+                <div class="error-details">
+                    <h3>Error Details:</h3>
+                    <div class="error-info">
+                        <div class="error-row">
+                            <strong>Message:</strong>
+                            <span class="error-text">@error.Message</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(error.StackTrace))
+                        {
+                            <div class="error-row">
+                                <strong>Stack Trace:</strong>
+                                <pre class="stack-trace">@error.StackTrace</pre>
+                            </div>
+                        }
+                        <div class="error-row">
+                            <strong>Type:</strong>
+                            <span class="error-text">@error.GetType().Name</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            
+            <div class="error-actions">
+                <button class="btn btn-primary" @onclick="ReloadPage">
+                    <span class="btn-icon">🔄</span>
+                    Reload Page
+                </button>
+                <button class="btn btn-secondary" @onclick="GoHome">
+                    <span class="btn-icon">🏠</span>
+                    Go Home
+                </button>
+                <button class="btn btn-outline" @onclick="ToggleDetails">
+                    <span class="btn-icon">📋</span>
+                    @((showDetails ? "Hide" : "Show")) Details
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Exception? error;
+    private bool showDetails = false;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    public void Handle(Exception caughtError)
+    {
+        try
+        {
+            error = caughtError;
+            Console.WriteLine($"ErrorBoundary caught: {caughtError.GetType().Name}: {caughtError.Message}");
+            Console.WriteLine($"Stack Trace: {caughtError.StackTrace}");
+            
+            // Log the error for debugging
+            System.Diagnostics.Debug.WriteLine($"[ErrorBoundary] {DateTime.Now}: {caughtError}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error in ErrorBoundary.Handle: {ex}");
+        }
+        
+        StateHasChanged();
+    }
+
+    private void ReloadPage()
+    {
+        try
+        {
+            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error reloading page: {ex}");
+        }
+    }
+
+    private void GoHome()
+    {
+        try
+        {
+            NavigationManager.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error navigating home: {ex}");
+        }
+    }
+
+    private void ToggleDetails()
+    {
+        try
+        {
+            showDetails = !showDetails;
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error toggling details: {ex}");
+        }
+    }
+}
+
+<style>
+    .error-boundary-container {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        background: var(--bg-primary);
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .error-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 1rem;
+        padding: 2rem;
+        text-align: center;
+        max-width: 500px;
+        width: 100%;
+        box-shadow: var(--shadow);
+        box-sizing: border-box;
+    }
+
+    .error-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        color: var(--danger-color);
+    }
+
+    .error-title {
+        color: var(--danger-color);
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+    }
+
+    .error-message {
+        color: var(--text-secondary);
+        margin-bottom: 1.5rem;
+        line-height: 1.6;
+    }
+
+    .error-details {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        margin: 1.5rem 0;
+        text-align: left;
+    }
+
+    .error-details h3 {
+        color: var(--text-primary);
+        font-size: 1rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .error-info {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .error-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .error-row strong {
+        color: var(--text-primary);
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
+    .error-text {
+        color: var(--text-secondary);
+        font-size: 0.875rem;
+        word-break: break-word;
+    }
+
+    .stack-trace {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-color);
+        border-radius: 0.25rem;
+        padding: 0.75rem;
+        font-family: 'Courier New', monospace;
+        font-size: 0.75rem;
+        overflow-x: auto;
+        max-height: 200px;
+        overflow-y: auto;
+        color: var(--text-secondary);
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .error-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+    }
+
+    .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        box-sizing: border-box;
+    }
+
+    .btn-primary {
+        background: var(--primary-color);
+        color: white;
+        border-color: var(--primary-color);
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-hover);
+        transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+        background: var(--text-secondary);
+        color: white;
+        border-color: var(--text-secondary);
+    }
+
+    .btn-secondary:hover {
+        background: var(--text-primary);
+        transform: translateY(-1px);
+    }
+
+    .btn-outline {
+        background: transparent;
+        color: var(--text-primary);
+        border-color: var(--border-color);
+    }
+
+    .btn-outline:hover {
+        background: var(--bg-secondary);
+        transform: translateY(-1px);
+    }
+
+    .btn-icon {
+        font-size: 0.875rem;
+    }
+
+    /* Responsive Design */
+    @@media (max-width: 768px) {
+        .error-boundary-container {
+            padding: 0.5rem;
+        }
+
+        .error-card {
+            padding: 1.5rem;
+            margin: 0.5rem;
+        }
+
+        .error-icon {
+            font-size: 2.5rem;
+        }
+
+        .error-title {
+            font-size: 1.25rem;
+        }
+
+        .error-message {
+            font-size: 0.875rem;
+        }
+
+        .error-actions {
+            gap: 0.5rem;
+        }
+
+        .btn {
+            padding: 0.6rem 1rem;
+            font-size: 0.875rem;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .error-card {
+            padding: 1rem;
+            margin: 0.25rem;
+        }
+
+        .error-icon {
+            font-size: 2rem;
+        }
+
+        .error-title {
+            font-size: 1.125rem;
+        }
+
+        .error-message {
+            font-size: 0.875rem;
+        }
+
+        .error-details {
+            padding: 0.75rem;
+        }
+
+        .error-details h3 {
+            font-size: 0.875rem;
+        }
+
+        .error-row strong {
+            font-size: 0.75rem;
+        }
+
+        .error-text {
+            font-size: 0.75rem;
+        }
+
+        .stack-trace {
+            font-size: 0.625rem;
+            padding: 0.5rem;
+            max-height: 150px;
+        }
+
+        .btn {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.75rem;
+        }
+
+        .btn-icon {
+            font-size: 0.75rem;
+        }
+    }
+</style>

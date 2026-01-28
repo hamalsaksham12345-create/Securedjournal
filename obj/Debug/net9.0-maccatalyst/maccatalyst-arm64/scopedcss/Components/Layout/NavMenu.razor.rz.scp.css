@@ -1,0 +1,120 @@
+/* Modern Navigation Menu */
+.nav-menu[b-6irokl3d3h] {
+    flex: 1;
+    padding: 1rem 0;
+    overflow-y: auto;
+}
+
+.nav-section[b-6irokl3d3h] {
+    margin-bottom: 2rem;
+}
+
+.nav-section-title[b-6irokl3d3h] {
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0 1.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.nav-item[b-6irokl3d3h] {
+    margin: 0.25rem 0;
+}
+
+.nav-link[b-6irokl3d3h] {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1.5rem;
+    color: #cbd5e1;
+    text-decoration: none;
+    border-radius: 0.5rem;
+    transition: all 0.2s ease;
+    position: relative;
+    font-weight: 500;
+}
+
+.nav-link:hover[b-6irokl3d3h] {
+    background: rgba(255, 255, 255, 0.1);
+    color: #f1f5f9;
+    transform: translateX(4px);
+}
+
+.nav-link.active[b-6irokl3d3h] {
+    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.nav-link.active[b-6irokl3d3h]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 20px;
+    background: white;
+    border-radius: 0 2px 2px 0;
+}
+
+.nav-icon[b-6irokl3d3h] {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    transition: transform 0.2s ease;
+}
+
+.nav-link:hover .nav-icon[b-6irokl3d3h] {
+    transform: scale(1.1);
+}
+
+.nav-text[b-6irokl3d3h] {
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .nav-menu[b-6irokl3d3h] {
+        padding: 0.5rem 0;
+    }
+    
+    .nav-section[b-6irokl3d3h] {
+        margin-bottom: 1rem;
+    }
+    
+    .nav-link[b-6irokl3d3h] {
+        padding: 0.625rem 1rem;
+    }
+    
+    .nav-section-title[b-6irokl3d3h] {
+        padding: 0 1rem;
+        font-size: 0.7rem;
+    }
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+    .nav-link[b-6irokl3d3h] {
+        color: #94a3b8;
+    }
+    
+    .nav-link:hover[b-6irokl3d3h] {
+        background: rgba(255, 255, 255, 0.05);
+        color: #f1f5f9;
+    }
+    
+    .nav-section-title[b-6irokl3d3h] {
+        color: #64748b;
+    }
+}
+
+/* Smooth transitions */
+.nav-link[b-6irokl3d3h],
+.nav-icon[b-6irokl3d3h],
+.nav-text[b-6irokl3d3h] {
+    transition: all 0.2s ease;
+}

@@ -1,0 +1,748 @@
+@page "/export"
+@using JournalApp.Models
+@using JournalApp.Services
+@inject DatabaseService DbService
+@inject NavigationManager NavManager
+@inject PdfService PdfService
+
+<div class="export-container">
+    <div class="export-header">
+        <div class="header-icon">📤</div>
+        <h1>Export Journals</h1>
+        <p>Export your journal entries in various formats</p>
+    </div>
+
+    @if (entries == null)
+    {
+        <div class="loading">
+            <div class="loading-spinner">⟳</div>
+            <p>Loading your entries...</p>
+        </div>
+    }
+    else if (!entries.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon">📝</div>
+            <h3>No Entries to Export</h3>
+            <p>You haven't written any journal entries yet.</p>
+            <button class="btn btn-primary" @onclick="GoToAdd">
+                <span class="btn-icon">✏️</span>
+                <span>Write Your First Entry</span>
+            </button>
+        </div>
+    }
+    else
+    {
+        <!-- Export Options -->
+        <div class="export-options">
+            <div class="option-card">
+                <div class="option-header">
+                    <div class="option-icon">📅</div>
+                    <h3>Date Range Export</h3>
+                    <p>Export entries within a specific date range</p>
+                </div>
+                <div class="option-content">
+                    <div class="date-range-form">
+                        <div class="form-group">
+                            <label for="start-date">Start Date</label>
+                            <input type="date" id="start-date" class="form-input" @bind="startDate" />
+                        </div>
+                        <div class="form-group">
+                            <label for="end-date">End Date</label>
+                            <input type="date" id="end-date" class="form-input" @bind="endDate" />
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" @onclick="SetLastWeek">Last Week</button>
+                            <button class="btn btn-secondary" @onclick="SetLastMonth">Last Month</button>
+                            <button class="btn btn-secondary" @onclick="SetLastYear">Last Year</button>
+                            <button class="btn btn-secondary" @onclick="SetAllTime">All Time</button>
+                        </div>
+                        <div class="export-info">
+                            <small>@filteredEntries.Count entries selected</small>
+                        </div>
+                        <button class="btn btn-primary" @onclick="ExportDateRange" disabled="@(filteredEntries.Count == 0)">
+                            <span class="btn-icon">📤</span>
+                            <span>Export Date Range</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="option-card">
+                <div class="option-header">
+                    <div class="option-icon">📊</div>
+                    <h3>Quick Export</h3>
+                    <p>Export predefined date ranges</p>
+                </div>
+                <div class="option-content">
+                    <div class="quick-export-grid">
+                        <button class="quick-export-btn" @onclick="ExportThisMonth">
+                            <span class="btn-icon">📅</span>
+                            <span>This Month</span>
+                            <small>@thisMonthEntries.Count entries</small>
+                        </button>
+                        <button class="quick-export-btn" @onclick="ExportLastMonth">
+                            <span class="btn-icon">📅</span>
+                            <span>Last Month</span>
+                            <small>@lastMonthEntries.Count entries</small>
+                        </button>
+                        <button class="quick-export-btn" @onclick="ExportThisYear">
+                            <span class="btn-icon">📅</span>
+                            <span>This Year</span>
+                            <small>@thisYearEntries.Count entries</small>
+                        </button>
+                        <button class="quick-export-btn" @onclick="ExportAllEntries">
+                            <span class="btn-icon">📚</span>
+                            <span>All Entries</span>
+                            <small>@entries.Count entries</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="option-card">
+                <div class="option-header">
+                    <div class="option-icon">📈</div>
+                    <h3>Export Statistics</h3>
+                    <p>Overview of your journal data</p>
+                </div>
+                <div class="option-content">
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value">@entries.Count</div>
+                            <div class="stat-label">Total Entries</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">@totalWords</div>
+                            <div class="stat-label">Total Words</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">@uniqueTags</div>
+                            <div class="stat-label">Unique Tags</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">@dateRange</div>
+                            <div class="stat-label">Date Range</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Export History -->
+        @if (recentExports.Any())
+        {
+            <div class="recent-exports">
+                <h3>Recent Exports</h3>
+                <div class="export-history">
+                    @foreach (var export in recentExports.Take(5))
+                    {
+                        <div class="export-item">
+                            <div class="export-info">
+                                <div class="export-name">@export.FileName</div>
+                                <div class="export-details">@export.EntryCount entries • @export.ExportDate.ToString("MMM dd, yyyy")</div>
+                            </div>
+                            <div class="export-actions">
+                                <button class="btn-icon-btn" @onclick="() => ReExport(export)">
+                                    <span class="btn-icon">🔄</span>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<JournalEntry>? entries;
+    private List<JournalEntry> filteredEntries = new();
+    private List<JournalEntry> thisMonthEntries = new();
+    private List<JournalEntry> lastMonthEntries = new();
+    private List<JournalEntry> thisYearEntries = new();
+    private DateTime startDate = DateTime.Today.AddDays(-30);
+    private DateTime endDate = DateTime.Today;
+    private List<ExportHistory> recentExports = new();
+    private int totalWords = 0;
+    private int uniqueTags = 0;
+    private string dateRange = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntries();
+    }
+
+    private async Task LoadEntries()
+    {
+        entries = await DbService.GetEntriesAsync();
+        
+        if (entries.Any())
+        {
+            // Calculate filtered entries
+            UpdateFilteredEntries();
+            
+            // Calculate predefined ranges
+            var today = DateTime.Today;
+            thisMonthEntries = entries.Where(e => e.Date.Month == today.Month && e.Date.Year == today.Year).ToList();
+            
+            var lastMonth = today.AddMonths(-1);
+            lastMonthEntries = entries.Where(e => e.Date.Month == lastMonth.Month && e.Date.Year == lastMonth.Year).ToList();
+            
+            thisYearEntries = entries.Where(e => e.Date.Year == today.Year).ToList();
+            
+            // Calculate statistics
+            totalWords = entries.Sum(e => e.Content.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+            uniqueTags = entries.Where(e => !string.IsNullOrEmpty(e.Tags))
+                .SelectMany(e => e.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                .Select(t => t.Trim())
+                .Where(t => !string.IsNullOrEmpty(t))
+                .Distinct()
+                .Count();
+            
+            var firstEntry = entries.OrderBy(e => e.Date).First();
+            var lastEntry = entries.OrderByDescending(e => e.Date).First();
+            dateRange = $"{firstEntry.Date:MMM yyyy} - {lastEntry.Date:MMM yyyy}";
+        }
+    }
+
+    private void UpdateFilteredEntries()
+    {
+        if (entries == null) return;
+        
+        filteredEntries = entries
+            .Where(e => e.Date.Date >= startDate.Date && e.Date.Date <= endDate.Date)
+            .OrderBy(e => e.Date)
+            .ToList();
+        
+        StateHasChanged();
+    }
+
+    private void SetLastWeek()
+    {
+        endDate = DateTime.Today;
+        startDate = endDate.AddDays(-7);
+        UpdateFilteredEntries();
+    }
+
+    private void SetLastMonth()
+    {
+        endDate = DateTime.Today;
+        startDate = endDate.AddMonths(-1);
+        UpdateFilteredEntries();
+    }
+
+    private void SetLastYear()
+    {
+        endDate = DateTime.Today;
+        startDate = endDate.AddYears(-1);
+        UpdateFilteredEntries();
+    }
+
+    private void SetAllTime()
+    {
+        if (entries != null && entries.Any())
+        {
+            startDate = entries.OrderBy(e => e.Date).First().Date;
+            endDate = entries.OrderByDescending(e => e.Date).First().Date;
+            UpdateFilteredEntries();
+        }
+    }
+
+    private async Task ExportDateRange()
+    {
+        if (filteredEntries.Count == 0) return;
+        
+        try
+        {
+            var fileName = $"Journal_{startDate:yyyy-MM-dd}_to_{endDate:yyyy-MM-dd}.txt";
+            var exportBytes = await PdfService.GenerateDateRangePdfAsync(filteredEntries, startDate, endDate);
+            
+            await SaveExportFile(exportBytes, fileName);
+            AddToHistory(fileName, filteredEntries.Count);
+        }
+        catch (Exception ex)
+        {
+            // Fallback: Show content in alert if file saving fails
+            var content = System.Text.Encoding.UTF8.GetString(await PdfService.GenerateDateRangePdfAsync(filteredEntries, startDate, endDate));
+            var truncatedContent = content.Length > 1000 ? content.Substring(0, 1000) + "..." : content;
+            
+            await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                "Export Content", 
+                $"File saving failed. Here's your export content:\n\n{truncatedContent}", 
+                "OK"
+            );
+        }
+    }
+
+    private async Task ExportThisMonth()
+    {
+        await ExportEntries(thisMonthEntries, $"Journal_ThisMonth_{DateTime.Now:yyyy-MM}.txt");
+    }
+
+    private async Task ExportLastMonth()
+    {
+        await ExportEntries(lastMonthEntries, $"Journal_LastMonth_{DateTime.Now.AddMonths(-1):yyyy-MM}.txt");
+    }
+
+    private async Task ExportThisYear()
+    {
+        await ExportEntries(thisYearEntries, $"Journal_ThisYear_{DateTime.Now:yyyy}.txt");
+    }
+
+    private async Task ExportAllEntries()
+    {
+        if (entries != null)
+        {
+            await ExportEntries(entries, $"Journal_AllEntries_{DateTime.Now:yyyy-MM-dd}.txt");
+        }
+    }
+
+    private async Task ExportEntries(List<JournalEntry> entriesToExport, string fileName)
+    {
+        if (entriesToExport.Count == 0)
+        {
+            await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                "No Entries", 
+                "There are no entries to export for this period.", 
+                "OK"
+            );
+            return;
+        }
+        
+        try
+        {
+            var exportBytes = await PdfService.GenerateAllEntriesPdfAsync(entriesToExport);
+            await SaveExportFile(exportBytes, fileName);
+            AddToHistory(fileName, entriesToExport.Count);
+        }
+        catch (Exception ex)
+        {
+            // Fallback: Show content in alert if file saving fails
+            var content = System.Text.Encoding.UTF8.GetString(await PdfService.GenerateAllEntriesPdfAsync(entriesToExport));
+            var truncatedContent = content.Length > 1000 ? content.Substring(0, 1000) + "..." : content;
+            
+            await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                "Export Content", 
+                $"File saving failed. Here's your export content:\n\n{truncatedContent}", 
+                "OK"
+            );
+        }
+    }
+
+    private async Task ReExport(ExportHistory export)
+    {
+        try
+        {
+            var exportBytes = await PdfService.GenerateAllEntriesPdfAsync(entries);
+            await SaveExportFile(exportBytes, export.FileName);
+            
+            await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                "Export Successful", 
+                $"Re-exported {export.EntryCount} entries successfully!", 
+                "OK"
+            );
+        }
+        catch (Exception ex)
+        {
+            await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                "Export Failed", 
+                $"Could not re-export entries: {ex.Message}", 
+                "OK"
+            );
+        }
+    }
+
+    private async Task SaveExportFile(byte[] fileBytes, string fileName)
+    {
+        try
+        {
+            // Try multiple possible download locations
+            var possiblePaths = new List<string>
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop)),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+                Path.Combine(FileSystem.AppDataDirectory, "Exports")
+            };
+
+            string? savedPath = null;
+            Exception? lastException = null;
+
+            foreach (var basePath in possiblePaths)
+            {
+                try
+                {
+                    // Ensure directory exists
+                    if (!Directory.Exists(basePath))
+                    {
+                        Directory.CreateDirectory(basePath);
+                    }
+
+                    var filePath = Path.Combine(basePath, fileName);
+                    await File.WriteAllBytesAsync(filePath, fileBytes);
+                    savedPath = filePath;
+                    break; // Success, exit the loop
+                }
+                catch (Exception ex)
+                {
+                    lastException = ex;
+                    continue; // Try next location
+                }
+            }
+
+            if (savedPath != null)
+            {
+                await Application.Current?.Windows[0]?.Page?.DisplayAlert(
+                    "Export Successful", 
+                    $"Journal exported successfully!\n\nFile saved to:\n{savedPath}", 
+                    "OK"
+                );
+            }
+            else
+            {
+                throw new Exception($"Could not save file to any location. Last error: {lastException?.Message}");
+            }
+        }
+        catch (Exception ex)
+        {
+            throw new Exception($"Could not save the file: {ex.Message}");
+        }
+    }
+
+    private void AddToHistory(string fileName, int entryCount)
+    {
+        recentExports.Insert(0, new ExportHistory
+        {
+            FileName = fileName,
+            EntryCount = entryCount,
+            ExportDate = DateTime.Now
+        });
+        
+        // Keep only last 10 exports
+        if (recentExports.Count > 10)
+        {
+            recentExports = recentExports.Take(10).ToList();
+        }
+        
+        StateHasChanged();
+    }
+
+    private void GoToAdd() => NavManager.NavigateTo("/add");
+
+    public class ExportHistory
+    {
+        public string FileName { get; set; } = string.Empty;
+        public int EntryCount { get; set; }
+        public DateTime ExportDate { get; set; }
+    }
+}
+
+<style>
+    .export-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .export-header {
+        text-align: center;
+        margin-bottom: 3rem;
+        padding-bottom: 2rem;
+        border-bottom: 2px solid var(--border-color);
+    }
+
+    .header-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+
+    .export-header h1 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--text-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .export-header p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+        margin: 0;
+    }
+
+    .loading {
+        text-align: center;
+        padding: 4rem 0;
+    }
+
+    .loading-spinner {
+        font-size: 2rem;
+        margin-bottom: 1rem;
+        animation: spin 1s linear infinite;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 4rem 0;
+    }
+
+    .empty-icon {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+
+    .empty-state h3 {
+        color: var(--text-color);
+        margin-bottom: 1rem;
+    }
+
+    .empty-state p {
+        color: var(--text-muted);
+        margin-bottom: 2rem;
+    }
+
+    .export-options {
+        display: grid;
+        gap: 2rem;
+        margin-bottom: 3rem;
+    }
+
+    .option-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 1rem;
+        padding: 2rem;
+        transition: all 0.2s ease;
+    }
+
+    .option-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .option-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .option-icon {
+        font-size: 2rem;
+    }
+
+    .option-header h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text-color);
+        margin: 0;
+    }
+
+    .option-header p {
+        color: var(--text-muted);
+        margin: 0;
+        font-size: 0.875rem;
+    }
+
+    .date-range-form {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .form-group label {
+        font-weight: 500;
+        color: var(--text-color);
+    }
+
+    .form-input {
+        padding: 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        background: var(--card-bg);
+        color: var(--text-color);
+    }
+
+    .form-actions {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .export-info {
+        text-align: center;
+        padding: 0.5rem;
+        background: var(--bg-secondary);
+        border-radius: 0.5rem;
+    }
+
+    .quick-export-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+
+    .quick-export-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1.5rem 1rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .quick-export-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        border-color: var(--primary-color);
+    }
+
+    .quick-export-btn small {
+        color: var(--text-muted);
+        font-size: 0.75rem;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 1rem;
+    }
+
+    .stat-item {
+        text-align: center;
+        padding: 1rem;
+        background: var(--bg-secondary);
+        border-radius: 0.5rem;
+    }
+
+    .stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--primary-color);
+        margin-bottom: 0.25rem;
+    }
+
+    .stat-label {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+    }
+
+    .recent-exports {
+        margin-top: 3rem;
+        padding: 2rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 1rem;
+    }
+
+    .recent-exports h3 {
+        margin-bottom: 1.5rem;
+        color: var(--text-color);
+    }
+
+    .export-history {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .export-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem;
+        background: var(--bg-secondary);
+        border-radius: 0.5rem;
+        transition: all 0.2s ease;
+    }
+
+    .export-item:hover {
+        transform: translateX(4px);
+    }
+
+    .export-info {
+        flex: 1;
+    }
+
+    .export-name {
+        font-weight: 500;
+        color: var(--text-color);
+        margin-bottom: 0.25rem;
+    }
+
+    .export-details {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .btn-primary {
+        background: var(--primary-color);
+        color: white;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+        background: var(--primary-hover);
+        transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+        background: var(--card-bg);
+        color: var(--text-color);
+        border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+        background: var(--border-color);
+        transform: translateY(-1px);
+    }
+
+    .btn-icon-btn {
+        background: none;
+        border: none;
+        padding: 0.5rem;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        color: var(--text-muted);
+    }
+
+    .btn-icon-btn:hover {
+        background: var(--border-color);
+        color: var(--text-color);
+    }
+
+    .btn-icon {
+        font-size: 1.1rem;
+    }
+</style>

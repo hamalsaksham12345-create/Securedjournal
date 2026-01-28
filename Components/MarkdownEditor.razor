@@ -1,0 +1,387 @@
+@inject MarkdownService MarkdownService
+
+<div class="markdown-editor">
+    <div class="editor-toolbar">
+        <div class="toolbar-group">
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("**", "**"))" title="Bold">
+                <strong>B</strong>
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("*", "*"))" title="Italic">
+                <em>I</em>
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("~~", "~~"))" title="Strikethrough">
+                <s>S</s>
+            </button>
+        </div>
+        
+        <div class="toolbar-group">
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("# ", ""))" title="Heading 1">
+                H1
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("## ", ""))" title="Heading 2">
+                H2
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("### ", ""))" title="Heading 3">
+                H3
+            </button>
+        </div>
+        
+        <div class="toolbar-group">
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("- ", ""))" title="Bullet List">
+                • List
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("1. ", ""))" title="Numbered List">
+                1. List
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("[", "](url)"))" title="Link">
+                🔗
+            </button>
+        </div>
+        
+        <div class="toolbar-group">
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("> ", ""))" title="Quote">
+                "
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("```", "```"))" title="Code Block">
+                &lt;/&gt;
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("`", "`"))" title="Inline Code">
+                &lt;/&gt;
+            </button>
+        </div>
+        
+        <div class="toolbar-group">
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("- [ ] ", ""))" title="Task List">
+                ☐
+            </button>
+            <button class="toolbar-btn" @onclick="@(() => InsertMarkdown("---", ""))" title="Horizontal Rule">
+                ---
+            </button>
+        </div>
+    </div>
+    
+    <div class="editor-container">
+        <textarea class="markdown-textarea" @bind="Content" @bind:after="UpdatePreview" placeholder="Write your journal entry in Markdown..."></textarea>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string Content { get; set; } = string.Empty;
+    
+    [Parameter]
+    public EventCallback<string> ContentChanged { get; set; }
+    
+    private string HtmlContent { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await UpdatePreview();
+    }
+
+    private async Task UpdatePreview()
+    {
+        try
+        {
+            HtmlContent = MarkdownService?.ConvertToHtml(Content) ?? string.Empty;
+            
+            if (ContentChanged.HasDelegate)
+            {
+                await ContentChanged.InvokeAsync(Content);
+            }
+        }
+        catch (Exception ex)
+        {
+            HtmlContent = $"<p>Error rendering markdown: {ex.Message}</p>";
+        }
+    }
+
+    private async Task InsertMarkdown(string prefix, string suffix)
+    {
+        try
+        {
+            // Simple text insertion without JavaScript interop
+            var cursorPos = Content?.Length ?? 0;
+            var content = Content ?? string.Empty;
+            var newText = content.Substring(0, cursorPos) + prefix + suffix + content.Substring(cursorPos);
+            Content = newText;
+            
+            await UpdatePreview();
+        }
+        catch (Exception ex)
+        {
+            // Handle error silently or log it
+            Console.WriteLine($"Error inserting markdown: {ex.Message}");
+        }
+    }
+}
+
+<style>
+    .markdown-editor {
+        border: 1px solid var(--border-primary);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--card-bg);
+    }
+
+    .editor-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px;
+        background: var(--bg-secondary);
+        border-bottom: 1px solid var(--border-primary);
+        align-items: center;
+    }
+
+    .toolbar-group {
+        display: flex;
+        gap: 4px;
+        padding: 0 8px;
+        border-right: 1px solid var(--border-primary);
+    }
+
+    .toolbar-group:last-child {
+        border-right: none;
+    }
+
+    .toolbar-btn {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-primary);
+        border-radius: 4px;
+        padding: 6px 10px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        transition: all 0.2s ease;
+        min-width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .toolbar-btn:hover {
+        background: var(--primary-100);
+        color: var(--primary-700);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px var(--shadow-md);
+    }
+
+    .toolbar-btn:active {
+        transform: translateY(0);
+    }
+
+    .editor-container {
+        min-height: 300px;
+        padding: 1rem;
+    }
+
+    .markdown-textarea {
+        width: 100%;
+        min-height: 300px;
+        border: 1px solid var(--border-primary);
+        border-radius: 4px;
+        resize: vertical;
+        font-family: 'Fira Code', 'Consolas', monospace;
+        font-size: 1rem;
+        line-height: 1.6;
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        outline: none;
+        padding: 0.75rem;
+        margin-top: 0.5rem;
+    }
+    
+    .markdown-textarea:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+        color: var(--text-muted);
+    }
+
+    .markdown-preview {
+        flex: 1;
+        padding: 16px;
+        overflow-y: auto;
+        background: var(--card-bg);
+        color: var(--text-primary);
+    }
+
+    .markdown-preview h1, .markdown-preview h2, .markdown-preview h3,
+    .markdown-preview h4, .markdown-preview h5, .markdown-preview h6 {
+        margin-top: 0;
+        margin-bottom: 16px;
+        font-weight: 600;
+        line-height: 1.25;
+        color: var(--text-primary);
+    }
+
+    .markdown-preview h1 { font-size: 2em; border-bottom: 2px solid var(--border-primary); padding-bottom: 8px; }
+    .markdown-preview h2 { font-size: 1.5em; border-bottom: 1px solid var(--border-primary); padding-bottom: 6px; }
+    .markdown-preview h3 { font-size: 1.25em; }
+    .markdown-preview h4 { font-size: 1em; }
+    .markdown-preview h5 { font-size: 0.875em; }
+    .markdown-preview h6 { font-size: 0.75em; }
+
+    .markdown-preview p {
+        margin-bottom: 16px;
+        line-height: 1.6;
+        color: var(--text-secondary);
+    }
+
+    .markdown-preview ul, .markdown-preview ol {
+        margin-bottom: 16px;
+        padding-left: 24px;
+    }
+
+    .markdown-preview li {
+        margin-bottom: 4px;
+        line-height: 1.6;
+        color: var(--text-secondary);
+    }
+
+    .markdown-preview blockquote {
+        margin: 16px 0;
+        padding: 8px 16px;
+        border-left: 4px solid var(--primary-600);
+        background: var(--bg-secondary);
+        font-style: italic;
+        color: var(--text-secondary);
+    }
+
+    .markdown-preview code {
+        background: var(--bg-tertiary);
+        padding: 2px 4px;
+        border-radius: 3px;
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        font-size: 0.9em;
+        color: var(--primary-700);
+    }
+
+    .markdown-preview pre {
+        background: var(--bg-tertiary);
+        padding: 16px;
+        border-radius: 6px;
+        overflow-x: auto;
+        margin-bottom: 16px;
+        border: 1px solid var(--border-primary);
+    }
+
+    .markdown-preview pre code {
+        background: none;
+        padding: 0;
+        color: var(--text-primary);
+    }
+
+    .markdown-preview table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 16px;
+    }
+
+    .markdown-preview th, .markdown-preview td {
+        border: 1px solid var(--border-primary);
+        padding: 8px 12px;
+        text-align: left;
+    }
+
+    .markdown-preview th {
+        background: var(--bg-secondary);
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    .markdown-preview a {
+        color: var(--primary-600);
+        text-decoration: none;
+    }
+
+    .markdown-preview a:hover {
+        text-decoration: underline;
+    }
+
+    .markdown-preview hr {
+        border: none;
+        border-top: 1px solid var(--border-primary);
+        margin: 24px 0;
+    }
+
+    .markdown-preview .task-list-item {
+        list-style: none;
+        margin-left: -24px;
+    }
+
+    .markdown-preview .task-list-item input {
+        margin-right: 8px;
+    }
+
+    @@media (max-width: 768px) {
+        .editor-container {
+            flex-direction: column;
+            height: 500px;
+        }
+
+        .editor-pane {
+            border-right: none;
+            border-bottom: 1px solid var(--border-color);
+            height: 250px;
+        }
+
+        .toolbar-group {
+            padding: 0 4px;
+        }
+
+        .toolbar-btn {
+            padding: 4px 6px;
+            font-size: 11px;
+            min-width: 28px;
+            height: 28px;
+        }
+
+        .editor-toolbar {
+            padding: 8px;
+            gap: 4px;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .editor-container {
+            height: 400px;
+        }
+
+        .editor-pane {
+            height: 200px;
+        }
+
+        .toolbar-btn {
+            padding: 3px 4px;
+            font-size: 10px;
+            min-width: 24px;
+            height: 24px;
+        }
+
+        .editor-toolbar {
+            padding: 6px;
+            gap: 2px;
+        }
+
+        .toolbar-group {
+            padding: 0 2px;
+        }
+
+        .markdown-textarea {
+            padding: 8px;
+            font-size: 13px;
+        }
+
+        .markdown-preview {
+            padding: 8px;
+        }
+
+        .preview-header {
+            padding: 6px 8px;
+            font-size: 11px;
+        }
+    }
+</style>

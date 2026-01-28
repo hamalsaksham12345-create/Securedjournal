@@ -1,0 +1,994 @@
+@page "/dashboard"
+@using JournalApp.Models
+@using JournalApp.Services
+@inject DatabaseService DbService
+@inject NavigationManager NavManager
+@inject PdfService PdfService
+@inject StreakService StreakService
+
+<div class="centered-dashboard">
+    <!-- Dashboard Header -->
+    <div class="dashboard-header">
+        <div class="header-emoji">📊</div>
+        <h1>Dashboard</h1>
+        <p>Your personal journal insights</p>
+    </div>
+
+    @if (dashboardData == null)
+    {
+        <div class="loading">
+            <div class="loading-spinner">⟳</div>
+            <p>Loading your insights...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Stats Cards -->
+        <div class="stats-container">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📝</div>
+                    <div class="stat-value">@dashboardData.TotalEntries</div>
+                    <div class="stat-label">Total Entries</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🔥</div>
+                    <div class="stat-value">@streakData.CurrentStreak</div>
+                    <div class="stat-label">Current Streak</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏆</div>
+                    <div class="stat-value">@streakData.LongestStreak</div>
+                    <div class="stat-label">Longest Streak</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-value">@streakData.CompletionRate%</div>
+                    <div class="stat-label">Completion Rate</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mood Distribution -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">😊</div>
+                <h2>Mood Distribution</h2>
+            </div>
+            <div class="mood-grid">
+                @foreach (var mood in dashboardData.MoodDistribution)
+                {
+                    <div class="mood-card">
+                        <div class="mood-emoji">@GetMoodEmoji(mood.Mood)</div>
+                        <div class="mood-info">
+                            <div class="mood-name">@mood.Mood</div>
+                            <div class="mood-stats">@mood.Count entries</div>
+                            <div class="mood-percentage">@mood.Percentage%</div>
+                        </div>
+                        <div class="mood-bar">
+                            <div class="mood-bar-fill" style="width: @mood.Percentage%"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Tag Analytics -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">🏷️</div>
+                <h2>Tag Analytics</h2>
+            </div>
+            <div class="tag-analytics">
+                <div class="tag-stats-grid">
+                    <div class="tag-stat-card">
+                        <div class="tag-stat-icon">📊</div>
+                        <div class="tag-stat-value">@dashboardData.TotalUniqueTags</div>
+                        <div class="tag-stat-label">Unique Tags</div>
+                    </div>
+                    <div class="tag-stat-card">
+                        <div class="tag-stat-icon">🔥</div>
+                        <div class="tag-stat-value">@dashboardData.MostUsedTag</div>
+                        <div class="tag-stat-label">Most Used</div>
+                    </div>
+                </div>
+                
+                <div class="tag-cloud">
+                    @foreach (var tag in dashboardData.TopTags.Take(15))
+                    {
+                        <div class="tag-cloud-item" style="font-size: @(Math.Max(0.8, Math.Min(2.0, tag.Count / 10.0)))rem; opacity: @(Math.Max(0.6, Math.Min(1.0, tag.Count / 20.0)))">
+                        @tag.Tag
+                    </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Word Count Trends -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">📈</div>
+                <h2>Writing Analytics</h2>
+            </div>
+            <div class="writing-stats">
+                <div class="writing-stats-grid">
+                    <div class="writing-stat-card">
+                        <div class="writing-stat-icon">📝</div>
+                        <div class="writing-stat-value">@dashboardData.TotalWordCount</div>
+                        <div class="writing-stat-label">Total Words</div>
+                    </div>
+                    <div class="writing-stat-card">
+                        <div class="writing-stat-icon">📊</div>
+                        <div class="writing-stat-value">@dashboardData.AverageWordCount</div>
+                        <div class="writing-stat-label">Avg Words/Entry</div>
+                    </div>
+                    <div class="writing-stat-card">
+                        <div class="writing-stat-icon">📚</div>
+                        <div class="writing-stat-value">@dashboardData.LongestEntryWords</div>
+                        <div class="writing-stat-label">Longest Entry</div>
+                    </div>
+                </div>
+                
+                <div class="word-count-trend">
+                    <h3>Word Count Trend (Last 10 Entries)</h3>
+                    <div class="trend-chart">
+                        @foreach (var entry in dashboardData.WordCountTrend.Take(10))
+                        {
+                            <div class="trend-bar">
+                                <div class="trend-date">@entry.Date.ToString("MMM dd")</div>
+                                <div class="trend-bar-container">
+                                    <div class="trend-bar-fill" style="width: @(Math.Min(100, (double)entry.WordCount / dashboardData.LongestEntryWords * 100))%"></div>
+                                </div>
+                                <div class="trend-count">@entry.WordCount</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Frequent Moods -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">🎯</div>
+                <h2>Mood Insights</h2>
+            </div>
+            <div class="mood-insights">
+                <div class="insight-cards">
+                    <div class="insight-card">
+                        <div class="insight-title">Most Frequent Mood</div>
+                        <div class="insight-value">
+                            <span class="mood-emoji-large">@GetMoodEmoji(dashboardData.MostCommonMood)</span>
+                            <span>@dashboardData.MostCommonMood</span>
+                        </div>
+                        <div class="insight-detail">@dashboardData.MostCommonMoodCount times</div>
+                    </div>
+                    
+                    <div class="insight-card">
+                        <div class="insight-title">Current Mood Streak</div>
+                        <div class="insight-value">@dashboardData.CurrentMoodStreak days</div>
+                        <div class="insight-detail">Consecutive days with @dashboardData.CurrentMoodStreakMood</div>
+                    </div>
+                    
+                    <div class="insight-card">
+                        <div class="insight-title">Mood Variety</div>
+                        <div class="insight-value">@dashboardData.UniqueMoodsCount different moods</div>
+                        <div class="insight-detail">Emotional range this month</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Entries -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">📖</div>
+                <h2>Recent Entries</h2>
+            </div>
+            <div class="recent-entries">
+                @foreach (var entry in dashboardData.RecentEntries.Take(5))
+                {
+                    <div class="entry-card">
+                        <div class="entry-date">@entry.Date.ToString("MMM dd")</div>
+                        <div class="entry-mood">@GetMoodEmoji(entry.PrimaryMood)</div>
+                        <div class="entry-title">@entry.Title</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="section">
+            <div class="section-header">
+                <div class="section-icon">⚡</div>
+                <h2>Quick Actions</h2>
+            </div>
+            <div class="action-grid">
+                <button class="action-btn primary" @onclick="GoToAdd">
+                    <span class="btn-icon">✏️</span>
+                    <span>Write New Entry</span>
+                </button>
+                <button class="action-btn secondary" @onclick="GoToHome">
+                    <span class="btn-icon">📚</span>
+                    <span>View All Entries</span>
+                </button>
+                <button class="action-btn secondary" @onclick="GoToExport">
+                    <span class="btn-icon">📤</span>
+                    <span>Export Journals</span>
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private DashboardData? dashboardData;
+    private StreakData? streakData;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        var entries = await DbService.GetEntriesAsync();
+        
+        dashboardData = new DashboardData
+        {
+            TotalEntries = entries.Count,
+            CurrentStreak = CalculateCurrentStreak(entries),
+            MostCommonMood = GetMostCommonMood(entries),
+            MostCommonMoodCount = GetMostCommonMoodCount(entries),
+            DaysThisMonth = entries.Count(e => e.Date.Month == DateTime.Now.Month && e.Date.Year == DateTime.Now.Year),
+            MoodDistribution = GetMoodDistribution(entries),
+            RecentEntries = entries.OrderByDescending(e => e.Date).ToList(),
+            MonthlyData = GetMonthlyData(entries),
+            TotalUniqueTags = GetTotalUniqueTags(entries),
+            MostUsedTag = GetMostUsedTag(entries),
+            TopTags = GetTopTags(entries),
+            TotalWordCount = GetTotalWordCount(entries),
+            AverageWordCount = GetAverageWordCount(entries),
+            LongestEntryWords = GetLongestEntryWords(entries),
+            WordCountTrend = GetWordCountTrend(entries),
+            UniqueMoodsCount = GetUniqueMoodsCount(entries),
+            CurrentMoodStreak = GetCurrentMoodStreak(entries),
+            CurrentMoodStreakMood = GetCurrentMoodStreakMood(entries)
+        };
+        
+        // Load streak data
+        streakData = StreakService.CalculateStreakData(entries);
+    }
+
+    private int CalculateCurrentStreak(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        var sortedEntries = entries.OrderByDescending(e => e.Date).ToList();
+        var streak = 0;
+        var currentDate = DateTime.Today;
+        
+        foreach (var entry in sortedEntries)
+        {
+            if (entry.Date.Date == currentDate.Date)
+            {
+                streak++;
+                currentDate = currentDate.AddDays(-1);
+            }
+            else if (entry.Date.Date < currentDate.Date)
+            {
+                break;
+            }
+        }
+        
+        return streak;
+    }
+
+    private string GetMostCommonMood(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return "None";
+        
+        return entries
+            .GroupBy(e => e.PrimaryMood)
+            .OrderByDescending(g => g.Count())
+            .First()
+            .Key;
+    }
+
+    private List<MoodData> GetMoodDistribution(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return new List<MoodData>();
+        
+        var moodGroups = entries
+            .GroupBy(e => e.PrimaryMood)
+            .Select(g => new MoodData
+            {
+                Mood = g.Key,
+                Count = g.Count(),
+                Percentage = Math.Round((double)g.Count() / entries.Count * 100, 1)
+            })
+            .OrderByDescending(m => m.Count)
+            .ToList();
+            
+        return moodGroups;
+    }
+
+    private List<MonthlyData> GetMonthlyData(List<JournalEntry> entries)
+    {
+        var monthlyData = new List<MonthlyData>();
+        var maxEntries = 0;
+        
+        // Get last 6 months
+        for (int i = 5; i >= 0; i--)
+        {
+            var month = DateTime.Now.AddMonths(-i);
+            var monthEntries = entries.Where(e => e.Date.Month == month.Month && e.Date.Year == month.Year).ToList();
+            
+            monthlyData.Add(new MonthlyData
+            {
+                Month = month.ToString("MMM"),
+                Entries = monthEntries.Count
+            });
+            
+            maxEntries = Math.Max(maxEntries, monthEntries.Count);
+        }
+        
+        // Calculate percentages
+        foreach (var month in monthlyData)
+        {
+            month.Percentage = maxEntries > 0 ? (double)month.Entries / maxEntries * 100 : 0;
+        }
+        
+        return monthlyData;
+    }
+
+    private string GetMoodEmoji(string mood) => mood switch
+    {
+        "Happy" => "😊",
+        "Excited" => "🤩",
+        "Sad" => "😢",
+        "Stressed" => "😫",
+        "Grateful" => "🙏",
+        "Neutral" => "😐",
+        _ => "😐"
+    };
+
+    // New Analytics Methods
+    private int GetMostCommonMoodCount(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        return entries
+            .GroupBy(e => e.PrimaryMood)
+            .OrderByDescending(g => g.Count())
+            .First()
+            .Count();
+    }
+
+    private int GetTotalUniqueTags(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        var allTags = entries
+            .Where(e => !string.IsNullOrEmpty(e.Tags))
+            .SelectMany(e => e.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Select(t => t.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Distinct();
+        
+        return allTags.Count();
+    }
+
+    private string GetMostUsedTag(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return "None";
+        
+        var tagCounts = entries
+            .Where(e => !string.IsNullOrEmpty(e.Tags))
+            .SelectMany(e => e.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Select(t => t.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .GroupBy(t => t)
+            .OrderByDescending(g => g.Count());
+        
+        return tagCounts.Any() ? tagCounts.First().Key : "None";
+    }
+
+    private List<TagData> GetTopTags(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return new List<TagData>();
+        
+        return entries
+            .Where(e => !string.IsNullOrEmpty(e.Tags))
+            .SelectMany(e => e.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            .Select(t => t.Trim())
+            .Where(t => !string.IsNullOrEmpty(t))
+            .GroupBy(t => t)
+            .Select(g => new TagData { Tag = g.Key, Count = g.Count() })
+            .OrderByDescending(t => t.Count)
+            .ToList();
+    }
+
+    private int GetTotalWordCount(List<JournalEntry> entries)
+    {
+        return entries.Sum(e => CountWords(e.Content));
+    }
+
+    private double GetAverageWordCount(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        return Math.Round((double)entries.Sum(e => CountWords(e.Content)) / entries.Count, 1);
+    }
+
+    private int GetLongestEntryWords(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        return entries.Max(e => CountWords(e.Content));
+    }
+
+    private List<WordCountTrend> GetWordCountTrend(List<JournalEntry> entries)
+    {
+        return entries
+            .OrderByDescending(e => e.Date)
+            .Select(e => new WordCountTrend 
+            { 
+                Date = e.Date, 
+                WordCount = CountWords(e.Content) 
+            })
+            .ToList();
+    }
+
+    private int GetUniqueMoodsCount(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        return entries
+            .Select(e => e.PrimaryMood)
+            .Where(m => !string.IsNullOrEmpty(m))
+            .Distinct()
+            .Count();
+    }
+
+    private int GetCurrentMoodStreak(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return 0;
+        
+        var sortedEntries = entries.OrderByDescending(e => e.Date).ToList();
+        var currentMood = sortedEntries.FirstOrDefault()?.PrimaryMood;
+        
+        if (string.IsNullOrEmpty(currentMood)) return 0;
+        
+        var streak = 0;
+        foreach (var entry in sortedEntries)
+        {
+            if (entry.PrimaryMood == currentMood)
+            {
+                streak++;
+            }
+            else
+            {
+                break;
+            }
+        }
+        
+        return streak;
+    }
+
+    private string GetCurrentMoodStreakMood(List<JournalEntry> entries)
+    {
+        if (!entries.Any()) return "None";
+        
+        return entries.OrderByDescending(e => e.Date).FirstOrDefault()?.PrimaryMood ?? "None";
+    }
+
+    private int CountWords(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        
+        return text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+    }
+
+    private void GoToAdd() => NavManager.NavigateTo("/add");
+    private void GoToHome() => NavManager.NavigateTo("/");
+    private void GoToExport() => NavManager.NavigateTo("/export");
+
+    // Data models
+    public class DashboardData
+    {
+        public int TotalEntries { get; set; }
+        public int CurrentStreak { get; set; }
+        public string MostCommonMood { get; set; } = string.Empty;
+        public int MostCommonMoodCount { get; set; }
+        public int DaysThisMonth { get; set; }
+        public List<MoodData> MoodDistribution { get; set; } = new();
+        public List<JournalEntry> RecentEntries { get; set; } = new();
+        public List<MonthlyData> MonthlyData { get; set; } = new();
+        
+        // New analytics properties
+        public int TotalUniqueTags { get; set; }
+        public string MostUsedTag { get; set; } = string.Empty;
+        public List<TagData> TopTags { get; set; } = new();
+        public int TotalWordCount { get; set; }
+        public double AverageWordCount { get; set; }
+        public int LongestEntryWords { get; set; }
+        public List<WordCountTrend> WordCountTrend { get; set; } = new();
+        public int UniqueMoodsCount { get; set; }
+        public int CurrentMoodStreak { get; set; }
+        public string CurrentMoodStreakMood { get; set; } = string.Empty;
+    }
+
+    public class MoodData
+    {
+        public string Mood { get; set; } = string.Empty;
+        public int Count { get; set; }
+        public double Percentage { get; set; }
+    }
+
+    public class MonthlyData
+    {
+        public string Month { get; set; } = string.Empty;
+        public int Entries { get; set; }
+        public double Percentage { get; set; }
+    }
+
+    public class TagData
+    {
+        public string Tag { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+
+    public class WordCountTrend
+    {
+        public DateTime Date { get; set; }
+        public int WordCount { get; set; }
+    }
+}
+
+<style>
+    /* Dashboard Styles */
+    .centered-dashboard {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .dashboard-header {
+        text-align: center;
+        margin-bottom: 3rem;
+        padding-bottom: 2rem;
+        border-bottom: 2px solid var(--border-color);
+    }
+
+    .header-emoji {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+    }
+
+    .dashboard-header h1 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: var(--text-color);
+        margin-bottom: 0.5rem;
+    }
+
+    .dashboard-header p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+        margin: 0;
+    }
+
+    .loading {
+        text-align: center;
+        padding: 4rem 0;
+    }
+
+    .loading-spinner {
+        font-size: 2rem;
+        margin-bottom: 1rem;
+        animation: spin 1s linear infinite;
+    }
+
+    .section {
+        margin-bottom: 3rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 1rem;
+        padding: 2rem;
+    }
+
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .section-icon {
+        font-size: 1.5rem;
+    }
+
+    .section-header h2 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: var(--text-color);
+        margin: 0;
+    }
+
+    /* Stats Cards */
+    .stats-container {
+        margin-bottom: 2rem;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+
+    .stat-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+        text-align: center;
+        transition: all 0.2s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+    }
+
+    .stat-label {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+    }
+
+    /* Mood Grid */
+    .mood-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+
+    .mood-card {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        transition: all 0.2s ease;
+        position: relative;
+    }
+
+    .mood-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .mood-bar {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: var(--border-color);
+        border-radius: 0 0 0.75rem 0.75rem;
+        overflow: hidden;
+    }
+
+    .mood-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--primary-color), var(--success-color));
+        transition: width 0.3s ease;
+    }
+
+    /* Tag Analytics */
+    .tag-analytics {
+        margin-top: 1.5rem;
+    }
+
+    .tag-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .tag-stat-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+        text-align: center;
+        transition: all 0.2s ease;
+    }
+
+    .tag-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .tag-stat-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .tag-stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+    }
+
+    .tag-stat-label {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+    }
+
+    .tag-cloud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 1.5rem;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+    }
+
+    .tag-cloud-item {
+        padding: 0.5rem 1rem;
+        background: var(--primary-color);
+        color: white;
+        border-radius: 1rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        cursor: default;
+    }
+
+    .tag-cloud-item:hover {
+        transform: scale(1.05);
+        box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+    }
+
+    /* Writing Analytics */
+    .writing-stats {
+        margin-top: 1.5rem;
+    }
+
+    .writing-stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+        margin-bottom: 2rem;
+    }
+
+    .writing-stat-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+        text-align: center;
+        transition: all 0.2s ease;
+    }
+
+    .writing-stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .writing-stat-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .writing-stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+    }
+
+    .writing-stat-label {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+    }
+
+    .word-count-trend {
+        margin-top: 1.5rem;
+    }
+
+    .word-count-trend h3 {
+        margin-bottom: 1rem;
+        color: var(--text-primary);
+    }
+
+    .trend-chart {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+    }
+
+    .trend-bar {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .trend-date {
+        min-width: 60px;
+        font-size: 0.875rem;
+        color: var(--text-muted);
+    }
+
+    .trend-bar-container {
+        flex: 1;
+        height: 8px;
+        background: var(--border-color);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+
+    .trend-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--primary-color), var(--success-color));
+        transition: width 0.3s ease;
+    }
+
+    .trend-count {
+        min-width: 40px;
+        text-align: right;
+        font-weight: 600;
+        color: var(--text-primary);
+    }
+
+    /* Mood Insights */
+    .mood-insights {
+        margin-top: 1.5rem;
+    }
+
+    .insight-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+
+    .insight-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+        transition: all 0.2s ease;
+    }
+
+    .insight-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .insight-title {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+    }
+
+    .insight-value {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.25rem;
+    }
+
+    .mood-emoji-large {
+        font-size: 1.5rem;
+    }
+
+    .insight-detail {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+    }
+
+    /* Recent Entries */
+    .recent-entries {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .entry-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        transition: all 0.2s ease;
+    }
+
+    .entry-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .entry-date {
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        min-width: 60px;
+    }
+
+    .entry-mood {
+        font-size: 1.25rem;
+    }
+
+    .entry-title {
+        font-weight: 500;
+        color: var(--text-primary);
+        flex: 1;
+    }
+
+    /* Quick Actions */
+    .action-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+
+    .action-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 1rem;
+        border: none;
+        border-radius: 0.5rem;
+        font-size: 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn.primary {
+        background: var(--primary-color);
+        color: white;
+    }
+
+    .action-btn.primary:hover {
+        background: var(--primary-hover);
+        transform: translateY(-1px);
+    }
+
+    .action-btn.secondary {
+        background: var(--card-bg);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+    }
+
+    .action-btn.secondary:hover {
+        background: var(--border-color);
+        transform: translateY(-1px);
+    }
+
+    .btn-icon {
+        font-size: 1.1rem;
+    }
+</style>

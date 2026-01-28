@@ -1,0 +1,204 @@
+@page "/lock"
+@inject NavigationManager Navigation
+@inject AuthService AuthService
+
+<div class="lock-container">
+    <div class="lock-card">
+        <!-- Lock Icon -->
+        <div class="lock-icon">
+            <svg width="80" height="80" viewBox="0 0 24 24" fill="none">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" stroke="#6B7280" stroke-width="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" stroke="#6B7280" stroke-width="2"/>
+            </svg>
+        </div>
+
+        <!-- Title -->
+        <h2 class="lock-title">Journal Locked</h2>
+        <p class="lock-subtitle">Enter your password to continue</p>
+
+        <!-- Input Field -->
+        <div class="input-group">
+            <input type="password" @bind="password" class="password-input" placeholder="Enter password" @onkeypress="HandleKeyPress" />
+        </div>
+
+        <!-- Login Button -->
+        <button class="login-button" @onclick="HandleLogin">
+            Unlock Journal
+        </button>
+
+        <!-- Error Message -->
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="error-message">
+                @errorMessage
+            </div>
+        }
+
+        <!-- Hint -->
+        <div class="hint">
+            <small>Hint: Try "1234" for quick access</small>
+        </div>
+    </div>
+</div>
+
+<style>
+.lock-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    font-family: system-ui, -apple-system, sans-serif;
+}
+
+.lock-card {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 25px rgba(0, 0, 0, 0.1);
+    padding: 3rem;
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+}
+
+.lock-icon {
+    margin-bottom: 2rem;
+    display: flex;
+    justify-content: center;
+}
+
+.lock-title {
+    color: #1F2937;
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.lock-subtitle {
+    color: #6B7280;
+    font-size: 0.9rem;
+    margin-bottom: 2rem;
+}
+
+.input-group {
+    margin-bottom: 1.5rem;
+}
+
+.password-input {
+    width: 100%;
+    padding: 1rem;
+    border: 2px solid #E5E7EB;
+    border-radius: 8px;
+    font-size: 1rem;
+    background: #F9FAFB;
+    color: #1F2937;
+    text-align: center;
+}
+
+.password-input:focus {
+    outline: none;
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.pin-link {
+    margin-bottom: 1.5rem;
+}
+
+.pin-link-text {
+    color: #3B82F6;
+    text-decoration: none;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.pin-link-text:hover {
+    text-decoration: underline;
+}
+
+.login-button {
+    width: 100%;
+    padding: 1rem;
+    background: #3B82F6;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.login-button:hover {
+    background: #2563EB;
+    transform: translateY(-1px);
+}
+
+.error-message {
+    background: #FEE2E2;
+    color: #DC2626;
+    padding: 0.75rem;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    margin-top: 1rem;
+}
+
+.hint {
+    margin-top: 2rem;
+    padding: 1rem;
+    background: #F3F4F6;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+}
+
+.hint small {
+    color: #6B7280;
+    font-style: italic;
+}
+</style>
+
+@code {
+    private string password = "";
+    private string errorMessage = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Check if already authenticated
+        if (await AuthService.IsAuthenticatedAsync())
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        errorMessage = "";
+        
+        if (string.IsNullOrEmpty(password))
+        {
+            errorMessage = "Please enter your password";
+            return;
+        }
+        
+        // Simple validation - accept "1234" as valid password
+        if (password == "1234")
+        {
+            // Set authentication session
+            await AuthService.SetAuthenticatedAsync(true);
+            Navigation.NavigateTo("/");
+        }
+        else
+        {
+            errorMessage = "Incorrect password. Try again or use the hint.";
+        }
+    }
+
+    private void HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            _ = HandleLogin();
+        }
+    }
+}
